@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @Service
@@ -18,13 +19,16 @@ public class OficinaService {
     private final OficinaRepository repo;
     private final Integer entidad;
     private final String unidad;
+    private final String usuario;
 
     public OficinaService(OficinaRepository repo,
                           @Value("${vsiaf.entidad}") Integer entidad,
-                          @Value("${vsiaf.unidad}") String unidad) {
+                          @Value("${vsiaf.unidad}") String unidad,
+                          @Value("${vsiaf.usuario:admin}") String usuario) {
         this.repo = repo;
         this.entidad = entidad;
         this.unidad = unidad;
+        this.usuario = usuario;
     }
 
     @Transactional(readOnly = true)
@@ -50,6 +54,7 @@ public class OficinaService {
         o.setEntidad(entidad);                  // contexto institucional automatico
         o.setUnidad(unidad);
         o.setActivo(true);
+        auditar(o);
         return OficinaResponse.from(repo.save(o));
     }
 
@@ -62,6 +67,7 @@ public class OficinaService {
         }
         o.setNombre(nombre);
         o.setObservacion(req.observacion());
+        auditar(o);
         return OficinaResponse.from(repo.save(o));
     }
 
@@ -69,7 +75,14 @@ public class OficinaService {
     public OficinaResponse cambiarEstado(Integer codOfic, boolean activo) {
         Oficina o = buscar(codOfic);
         o.setActivo(activo);
+        auditar(o);
         return OficinaResponse.from(repo.save(o));
+    }
+
+    /** FEULT y USUAR: se actualizan en cada alta, modificacion o cambio de estado. */
+    private void auditar(Oficina o) {
+        o.setFeult(LocalDate.now());
+        o.setUsuar(usuario.length() > 8 ? usuario.substring(0, 8) : usuario);
     }
 
     private Oficina buscar(Integer codOfic) {
